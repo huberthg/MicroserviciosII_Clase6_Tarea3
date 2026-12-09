@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tarea 3 · Observabilidad del Sistema de Notificaciones · Explicación completa</title>
+<style>
+  :root { --fondo:#0b1020; --panel:#141b33; --panel2:#1b2442; --borde:#2a3560; --texto:#e8ecf8; --tenue:#98a3c7;
+          --ok:#2fd39a; --alarma:#ff4d6d; --aviso:#ffb547; --azul:#5aa9ff; --violeta:#a78bfa; --naranja:#ff7a45; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; font-family:"Segoe UI",system-ui,sans-serif; background:var(--fondo); color:var(--texto); line-height:1.55; }
+  a { color:var(--azul); }
+  code, pre { font-family:Consolas,"Cascadia Code",monospace; font-size:.9em; }
+  code { background:#0e1630; border:1px solid var(--borde); padding:1px 6px; border-radius:6px; color:#cfe0ff; }
+  pre { background:#0a0f20; border:1px solid var(--borde); border-radius:10px; padding:14px 16px; overflow-x:auto; margin:10px 0; }
+  pre code { background:none; border:0; padding:0; }
+  header.portada { padding:46px 6vw 28px; background:radial-gradient(900px 400px at 10% -20%, #24347a 0%, transparent 60%), radial-gradient(800px 400px at 100% 0%, #4a2380 0%, transparent 55%); border-bottom:1px solid var(--borde); }
+  header.portada h1 { margin:0 0 8px; font-size:clamp(26px,4vw,40px); }
+  header.portada p { margin:0; color:var(--tenue); max-width:900px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; }
+  .chip { background:var(--panel2); border:1px solid var(--borde); padding:4px 12px; border-radius:999px; font-size:13px; color:var(--tenue); }
+  nav { position:sticky; top:0; z-index:10; display:flex; gap:6px; flex-wrap:wrap; padding:10px 6vw; background:rgba(11,16,32,.92); backdrop-filter:blur(8px); border-bottom:1px solid var(--borde); }
+  nav button { background:var(--panel); color:var(--tenue); border:1px solid var(--borde); padding:7px 14px; border-radius:10px; cursor:pointer; font:inherit; font-size:14px; }
+  nav button:hover { color:var(--texto); }
+  nav button.activa { background:var(--azul); border-color:var(--azul); color:#06122b; font-weight:600; }
+  main { padding:24px 6vw 60px; max-width:1300px; margin:0 auto; }
+  section.pestana { display:none; animation:entra .25s ease; }
+  section.pestana.visible { display:block; }
+  @keyframes entra { from { opacity:0; transform:translateY(6px); } }
+  h2 { margin:6px 0 4px; font-size:26px; }
+  h3 { margin:26px 0 8px; font-size:19px; color:#cfe0ff; }
+  p.sub { color:var(--tenue); margin-top:0; }
+  .rejilla { display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); }
+  .tarjeta { background:var(--panel); border:1px solid var(--borde); border-radius:14px; padding:16px 18px; }
+  .tarjeta h4 { margin:0 0 6px; font-size:16px; }
+  .tarjeta p { margin:6px 0; color:#c9d2ee; font-size:14.5px; }
+  .num { font-size:30px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .num small { font-size:13px; color:var(--tenue); font-weight:400; }
+  .ok { color:var(--ok); } .mal { color:var(--alarma); } .av { color:var(--aviso); }
+  table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--borde); border-radius:12px; overflow:hidden; font-size:14px; }
+  th, td { padding:9px 12px; text-align:left; border-bottom:1px solid var(--borde); vertical-align:top; }
+  th { background:var(--panel2); color:#cfe0ff; font-weight:600; }
+  tr:last-child td { border-bottom:0; }
+  td.der, th.der { text-align:right; font-variant-numeric:tabular-nums; }
+  .nota { border-left:4px solid var(--aviso); background:#2a2412; padding:10px 14px; border-radius:0 10px 10px 0; margin:14px 0; font-size:14.5px; }
+  .nota.azul { border-color:var(--azul); background:#10213f; }
+  .nota.verde { border-color:var(--ok); background:#0f2a22; }
+  .nota.roja { border-color:var(--alarma); background:#2d1219; }
+  .control { display:grid; grid-template-columns:200px 1fr 90px; gap:12px; align-items:center; margin:10px 0; }
+  .control label { color:var(--tenue); font-size:14px; }
+  .control output { font-variant-numeric:tabular-nums; text-align:right; font-weight:600; }
+  input[type=range] { width:100%; accent-color:var(--azul); }
+  select { background:var(--panel2); color:var(--texto); border:1px solid var(--borde); border-radius:8px; padding:6px 10px; font:inherit; }
+  .lampara { display:flex; align-items:center; gap:14px; padding:12px 16px; border-radius:14px; border:1px solid var(--borde); background:var(--panel2); }
+  .lampara i { width:40px; height:40px; border-radius:50%; background:#3a4366; flex:0 0 40px; }
+  .lampara.OK i { background:radial-gradient(circle at 35% 35%,#8ff0c8,var(--ok)); box-shadow:0 0 16px rgba(47,211,154,.5); }
+  .lampara.ALARM { border-color:var(--alarma); }
+  .lampara.ALARM i { background:radial-gradient(circle at 35% 35%,#ffb3c0,var(--alarma)); box-shadow:0 0 26px var(--alarma); animation:sirena .8s infinite; }
+  @keyframes sirena { 50% { filter:brightness(.7); } }
+  .barra { height:14px; background:#0e1630; border-radius:8px; overflow:hidden; border:1px solid var(--borde); }
+  .barra div { height:100%; transition:width .4s; }
+  .flujo { display:flex; flex-wrap:wrap; gap:8px; align-items:stretch; }
+  .paso { flex:1 1 150px; background:var(--panel); border:2px solid var(--borde); border-radius:12px; padding:10px 12px; cursor:pointer; transition:.2s; }
+  .paso:hover, .paso.sel { border-color:var(--azul); transform:translateY(-2px); background:var(--panel2); }
+  .paso b { display:block; font-size:14px; } .paso span { font-size:12px; color:var(--tenue); }
+  .flecha { align-self:center; color:var(--tenue); font-size:20px; }
+  #detalleFlujo { margin-top:12px; min-height:70px; }
+  details { background:var(--panel); border:1px solid var(--borde); border-radius:12px; padding:10px 16px; margin:10px 0; }
+  details summary { cursor:pointer; font-weight:600; }
+  details[open] summary { margin-bottom:8px; }
+  .linea { display:flex; gap:12px; margin:6px 0; align-items:flex-start; }
+  .linea .hora { flex:0 0 74px; color:var(--tenue); font-variant-numeric:tabular-nums; font-size:13px; padding-top:2px; }
+  .linea .txt { flex:1; }
+  img.captura { width:100%; border:1px solid var(--borde); border-radius:12px; margin-top:8px; background:#000; }
+  .barraH { display:flex; align-items:center; gap:10px; margin:5px 0; font-size:13px; }
+  .barraH .et { flex:0 0 110px; color:var(--tenue); }
+  .barraH .cinta { flex:1; background:#0e1630; border-radius:6px; height:22px; position:relative; overflow:hidden; }
+  .barraH .cinta div { height:100%; border-radius:6px; display:flex; align-items:center; padding-left:8px; font-size:12px; font-weight:600; color:#06122b; transition:width .6s; }
+  .lista-check li { margin:6px 0; } .lista-check { list-style:none; padding:0; }
+  .lista-check li::before { content:"✔ "; color:var(--ok); }
+  footer { text-align:center; color:var(--tenue); font-size:13px; padding:24px; border-top:1px solid var(--borde); }
+  @media (max-width:700px) { .control { grid-template-columns:1fr; } .control output { text-align:left; } }
+</style>
+</head>
+<body>
+
+<header class="portada">
+  <h1>Tarea 3 · Observabilidad del Sistema de Notificaciones</h1>
+  <p>Todo lo que se hizo, por qué se hizo así y cómo comprobarlo: trazas distribuidas, métricas y tablero, dos SLO con su presupuesto de error, dos alarmas predictivas como código, una optimización medida y el análisis de costos en AWS. Esta página es interactiva: hay calculadoras, una línea de tiempo y un diagrama que se puede recorrer.</p>
+  <div class="chips">
+    <span class="chip">Microservicios Resilientes con .NET y AWS · Nivel 2</span>
+    <span class="chip">Clase 6</span>
+    <span class="chip">Jaeger + LocalStack (sin AWS real)</span>
+    <span class="chip">Repo: huberthg/MicroserviciosII_Clase6_Tarea3</span>
+  </div>
+</header>
+
+<nav id="menu">
+  <button data-p="resumen" class="activa">Resumen</button>
+  <button data-p="flujo">1 · Trazas</button>
+  <button data-p="metricas">2 · Métricas y tablero</button>
+  <button data-p="slo">3 · SLO y presupuesto</button>
+  <button data-p="alarmas">4 · Alarmas</button>
+  <button data-p="prueba">5 · Forzar falla</button>
+  <button data-p="optim">6 · Optimización</button>
+  <button data-p="costos">7 · Costos</button>
+  <button data-p="xray">8 · X-Ray en AWS</button>
+  <button data-p="codigo">Cambios en el código</button>
+  <button data-p="rubrica">Rúbrica y entrega</button>
+</nav>
+
+<main>
+
+<!-- ===================== RESUMEN ===================== -->
+<section id="resumen" class="pestana visible">
+  <h2>Resumen: qué pedía la tarea y qué quedó hecho</h2>
+  <p class="sub">El enunciado pide que cada notificación sea visible de punta a punta, que existan métricas de negocio, dos SLO con alarmas predictivas como código, una mejora medida y un estimado de costos.</p>
+
+  <div class="rejilla">
+    <div class="tarjeta"><h4>Trazas</h4><div class="num ok">17 <small>spans · 6 servicios</small></div><p>Una sola traza por pedido, que cruza la cola SNS/SQS hasta <code>notificaciones</code>.</p></div>
+    <div class="tarjeta"><h4>Tablero</h4><div class="num ok">9 <small>paneles</small></div><p>Con latencias P50, P95 y P99 y el consumo del presupuesto de cada SLO.</p></div>
+    <div class="tarjeta"><h4>SLO</h4><div class="num ok">2 <small>objetivos</small></div><p>99 % de envíos completados y 95 % en menos de 500 ms.</p></div>
+    <div class="tarjeta"><h4>Alarmas predictivas</h4><div class="num ok">2 <small>en CloudFormation</small></div><p>Una por SLO; se crean solas al levantar LocalStack.</p></div>
+    <div class="tarjeta"><h4>Optimización</h4><div class="num ok">−74 % <small>P50</small></div><p>Validar líneas en paralelo: de 235 ms a 60 ms.</p></div>
+    <div class="tarjeta"><h4>Costos</h4><div class="num av">≈ 17,20 <small>USD/mes</small></div><p>Para 1 M de notificaciones; con muestreo del 5 % la parte de X-Ray baja 94 %.</p></div>
+  </div>
+
+  <h3>La idea central en una imagen</h3>
+  <div class="nota azul">Un <b>SLO</b> es una promesa («el 99 % de los envíos sale bien»). Esa promesa deja un <b>presupuesto de error</b> (el 1 % que puede fallar). Una <b>alarma predictiva</b> no espera a que el presupuesto se acabe: mide <i>qué tan rápido se gasta</i> y avisa cuando, a ese ritmo, se acabaría demasiado pronto.</div>
+
+  <h3>Hilo de lo que se hizo, en orden</h3>
+  <div class="linea"><div class="hora">Paso 1</div><div class="txt">Se partió del kit de la Clase 6 (Jaeger, LocalStack, OpenTelemetry, tablero). Se comprobó que cada pedido fuera <b>una</b> traza que cruza la cola.</div></div>
+  <div class="linea"><div class="hora">Paso 2</div><div class="txt">Se agregó a <code>NotificationService</code> el cálculo de dos SLO, latencias P50/P95/P99 de extremo a extremo y un simulador de fallas del canal.</div></div>
+  <div class="linea"><div class="hora">Paso 3</div><div class="txt">Se reescribió la plantilla <code>observabilidad.yml</code>: dos alarmas predictivas (una por SLO) y un dashboard con las métricas de notificaciones.</div></div>
+  <div class="linea"><div class="hora">Paso 4</div><div class="txt">Se llevó el tablero a 9 paneles (se sumó P95 y los dos presupuestos).</div></div>
+  <div class="linea"><div class="hora">Paso 5</div><div class="txt">Se levantó todo con Docker, se corrió carga sana y luego con 30 % de fallas: la alarma 1 pasó a <b>ALARM</b> y volvió a <b>OK</b>.</div></div>
+  <div class="linea"><div class="hora">Paso 6</div><div class="txt">Se midió la optimización de validación en paralelo con <code>Medir-Latencia.ps1</code>, antes y después.</div></div>
+  <div class="linea"><div class="hora">Paso 7</div><div class="txt">Se escribió <code>COSTOS.md</code> (precios contrastados con las fuentes oficiales) y la sección «Observabilidad» del README, con capturas.</div></div>
+  <div class="linea"><div class="hora">Paso 8</div><div class="txt">Se creó el commit, se subió a GitHub y se dejó el workflow <code>build</code> en verde (tras cargar el secreto <code>JWT_CLAVE</code> con 32 caracteres o más).</div></div>
+</section>
+
+<!-- ===================== TRAZAS ===================== -->
+<section id="flujo" class="pestana">
+  <h2>1 · Trazas distribuidas: una notificación = una traza</h2>
+  <p class="sub">Hacé clic en cada paso del recorrido para ver qué pasa ahí y qué span aparece en Jaeger.</p>
+
+  <div class="flujo" id="flujoPasos"></div>
+  <div class="tarjeta" id="detalleFlujo"></div>
+
+  <h3>El problema que resuelve la propagación</h3>
+  <p>HTTP y gRPC llevan el encabezado <code>traceparent</code> solos. Un mensaje de SNS/SQS <b>no es una llamada</b>: si nadie copia ese encabezado dentro del mensaje, el consumidor empieza una traza nueva y en Jaeger el pedido aparece partido en dos. El kit lo copia en los <code>MessageAttributes</code> al publicar y lo lee al consumir (<code>PropagacionTraza.cs</code>); <code>RawMessageDelivery=true</code> hace que SNS entregue esos atributos a cada cola.</p>
+
+  <div class="control"><label for="swProp">Simular PROPAGAR</label>
+    <select id="swProp"><option value="true">true (por defecto): la traza cruza la cola</option><option value="false">false: la traza se parte</option></select><span></span></div>
+  <div class="tarjeta" id="resProp"></div>
+
+  <h3>Captura real</h3>
+  <p>Traza <code>60b5a3b…</code> del gateway: 17 spans, 6 servicios, 108 ms. El span <code>notificaciones · Notificar pedidos-notificar</code> cuelga del pedido original.</p>
+  <img class="captura" src="traza-completa.jpg" alt="Traza completa en Jaeger">
+  <div class="nota">Jaeger marca esta traza como «Incomplete». Probablemente es porque los spans asíncronos de la cola terminan después del span raíz; la traza sí contiene los 6 servicios.</div>
+</section>
+
+<!-- ===================== METRICAS ===================== -->
+<section id="metricas" class="pestana">
+  <h2>2 · Métricas y tablero</h2>
+  <p class="sub">Cada servicio acumula contadores y latencias en memoria y cada 10 s los publica en CloudWatch (LocalStack) con <code>PutMetricData</code>.</p>
+
+  <h3>Qué métrica sale de dónde</h3>
+  <table>
+    <tr><th>Panel del tablero</th><th>Métrica</th><th>Servicio</th><th>Qué mide</th></tr>
+    <tr><td>Pedidos creados</td><td><code>PedidosCreados</code></td><td>pedidos</td><td>Pedidos aceptados cada 10 s</td></tr>
+    <tr><td>Pedidos cancelados</td><td><code>PedidosCancelados</code></td><td>pedidos</td><td>Pedidos que la saga canceló</td></tr>
+    <tr><td>Latencia de pedidos P50 / P95 / P99</td><td><code>LatenciaPedidosP50|P95|P99</code></td><td>gateway</td><td>Tiempo de <code>POST /pedidos</code> visto por el cliente</td></tr>
+    <tr><td>Notificaciones enviadas</td><td><code>NotificacionesEnviadas</code></td><td>notificaciones</td><td>Envíos completados</td></tr>
+    <tr><td>Envíos fallidos</td><td><code>NotificacionesFallidas</code></td><td>notificaciones</td><td>Intentos que fallaron (el mensaje vuelve a la cola)</td></tr>
+    <tr><td>SLO 1 · consumo del presupuesto</td><td><code>ConsumoPresupuestoEnvio</code></td><td>notificaciones</td><td>Burn rate del SLO de envío</td></tr>
+    <tr><td>SLO 2 · consumo del presupuesto</td><td><code>ConsumoPresupuestoLatencia</code></td><td>notificaciones</td><td>Burn rate del SLO de latencia</td></tr>
+  </table>
+  <p>Además, el servicio publica <code>NotificacionesRapidas</code>, <code>NotificacionesLentas</code> y <code>LatenciaNotificacionP50|P95|P99</code> (visibles en el dashboard de CloudFormation).</p>
+
+  <h3>¿Por qué se calculan los percentiles en el servicio?</h3>
+  <p>CloudWatch real puede calcular percentiles solo; LocalStack no. Por eso cada ventana de 10 s se ordena y se toma el valor de «rango más cercano» (<code>nearest rank</code>). Probá cómo cambia un percentil con un conjunto de 100 mediciones:</p>
+  <div class="control"><label for="pct">Percentil</label><input type="range" id="pct" min="50" max="99" value="95"><output id="pctO">95</output></div>
+  <div class="control"><label for="cola">Mediciones lentas (de 100)</label><input type="range" id="cola" min="0" max="20" value="5"><output id="colaO">5</output></div>
+  <div class="tarjeta" id="resPct"></div>
+
+  <h3>Captura real del tablero con carga</h3>
+  <img class="captura" src="tablero-con-carga.jpg" alt="Tablero con carga">
+  <p>Se nota la caída del P50 de pedidos (≈ 64 ms) cuando se activó el paralelo, y los tres semáforos de alarma en OK.</p>
+</section>
+
+<!-- ===================== SLO ===================== -->
+<section id="slo" class="pestana">
+  <h2>3 · SLO y consumo del presupuesto de error</h2>
+  <p class="sub">Dos objetivos, cada uno con su métrica y su consumo del presupuesto. Movés los controles y ves qué pasa.</p>
+
+  <div class="rejilla">
+    <div class="tarjeta"><h4>SLO 1 · Envío</h4><p>El <b>99 %</b> de las notificaciones se envía.</p><p>Bueno = envío completado. Malo = intento fallido.</p><p><b>Por qué 99 %:</b> una notificación perdida es un cliente que no se entera de su pedido; 1 % (10 000 de 1 M) es tolerable, más no.</p></div>
+    <div class="tarjeta"><h4>SLO 2 · Latencia</h4><p>El <b>95 %</b> se envía en <b>menos de 500 ms</b> desde que se creó el pedido.</p><p>Bueno = rápida. Malo = lenta.</p><p><b>Por qué 95 % y 500 ms:</b> el cliente espera la confirmación casi al instante; un reintento tarda ≥ 5 s y no debe pesar como una pérdida.</p></div>
+  </div>
+
+  <h3>Fórmula</h3>
+  <pre><code>consumo = tasa de fallas en la ventana / (1 - SLO)</code></pre>
+  <p>Vale 1 cuando se falla justo al ritmo permitido. Con la ventana deslizante de 60 s (6 muestras de 10 s) no salta por 2 o 3 eventos sueltos.</p>
+
+  <h3>Calculadora del presupuesto</h3>
+  <div class="control"><label for="sloSel">SLO</label>
+    <select id="sloSel"><option value="0.99">SLO 1 · 99 % de envíos</option><option value="0.95">SLO 2 · 95 % en &lt; 500 ms</option><option value="0.999">99,9 % (comparación)</option></select><span></span></div>
+  <div class="control"><label for="tasa">Tasa de fallas (% de eventos)</label><input type="range" id="tasa" min="0" max="50" step="0.5" value="30"><output id="tasaO">30 %</output></div>
+  <div class="rejilla" id="resSlo"></div>
+  <div class="barra" style="margin-top:10px"><div id="barraSlo" style="width:0"></div></div>
+  <p id="textoSlo" class="sub"></p>
+
+  <div class="nota azul"><b>Cómo se lee «días hasta agotar»:</b> el presupuesto es de 30 días. Si el consumo es 14,4, el presupuesto del mes se acaba en 30 / 14,4 ≈ 2,1 días. Si es 1, dura exactamente los 30 días. Si es menor que 1, no se agota.</div>
+</section>
+
+<!-- ===================== ALARMAS ===================== -->
+<section id="alarmas" class="pestana">
+  <h2>4 · Alarmas predictivas como código</h2>
+  <p class="sub">Definidas en <code>Infrastructure/cloudformation/observabilidad.yml</code> y desplegadas con <code>awslocal cloudformation deploy</code> desde <code>crear-recursos.sh</code> al arrancar LocalStack.</p>
+
+  <table>
+    <tr><th>Alarma</th><th>Métrica</th><th>Umbral</th><th>Periodos</th><th>Qué significa</th></tr>
+    <tr><td><code>Predictiva-EnvioNotificaciones</code></td><td>ConsumoPresupuestoEnvio</td><td class="der">&gt; 14,4</td><td>2 de 2</td><td>Con ese ritmo el presupuesto del mes dura ~2 días</td></tr>
+    <tr><td><code>Predictiva-LatenciaNotificaciones</code></td><td>ConsumoPresupuestoLatencia</td><td class="der">&gt; 6</td><td>2 de 2</td><td>Más del 30 % de envíos lentos sostenido; el presupuesto dura ~5 días</td></tr>
+    <tr><td><code>Reactiva-PedidosCancelados</code></td><td>PedidosCancelados</td><td class="der">≥ 8</td><td>1</td><td>El daño ya ocurrió (se conservó del kit para comparar)</td></tr>
+  </table>
+
+  <h3>¿Por qué 14,4 y 6, y no el mismo umbral?</h3>
+  <div class="nota">El presupuesto del SLO 2 es del 5 %, así que el consumo <b>máximo posible es 20</b> (todo lento). Un umbral de 14,4 exigiría que el 72 % de los envíos fuera lento: casi nunca se alcanzaría. Con 6 la alarma salta cuando más del 30 % es lento.</div>
+  <p>El consumo máximo posible de un SLO es <code>1 / (1 − SLO)</code>:</p>
+  <div class="rejilla">
+    <div class="tarjeta"><h4>SLO 99 %</h4><div class="num">100</div><p>Con 14,4 se alerta al 14,4 % de fallas.</p></div>
+    <div class="tarjeta"><h4>SLO 95 %</h4><div class="num">20</div><p>Con 6 se alerta al 30 % de lentas.</p></div>
+  </div>
+
+  <h3>¿Por qué «2 periodos seguidos»?</h3>
+  <p>Con <code>EvaluationPeriods: 2</code> y <code>DatapointsToAlarm: 2</code> un solo punto alto no basta. Se evitan alarmas por un pico aislado. <code>TreatMissingData: notBreaching</code> evita que un hueco de datos dispare la alarma.</p>
+
+  <h3>Simulador de una alarma</h3>
+  <p>Elegí el consumo del presupuesto en dos periodos consecutivos y mirá el estado.</p>
+  <div class="control"><label for="umb">Umbral de la alarma</label><select id="umb"><option value="14.4">14,4 (SLO 1)</option><option value="6">6 (SLO 2)</option></select><span></span></div>
+  <div class="control"><label for="p1">Consumo, periodo 1</label><input type="range" id="p1" min="0" max="40" step="0.5" value="30"><output id="p1O"></output></div>
+  <div class="control"><label for="p2">Consumo, periodo 2</label><input type="range" id="p2" min="0" max="40" step="0.5" value="30"><output id="p2O"></output></div>
+  <div class="lampara" id="lamp"><i></i><div><b id="lampEstado"></b><br><span id="lampMotivo" style="color:var(--tenue);font-size:14px"></span></div></div>
+
+  <h3>Fragmento de la plantilla</h3>
+<pre><code>AlarmaPredictivaEnvio:
+  Type: AWS::CloudWatch::Alarm
+  Properties:
+    AlarmName: Predictiva-EnvioNotificaciones
+    Namespace: ECommerceGRPC
+    MetricName: ConsumoPresupuestoEnvio
+    Dimensions: [{ Name: Servicio, Value: notificaciones }]
+    Statistic: Maximum
+    Period: !Ref Periodo        # 10 s en el kit, 60 s en AWS real
+    EvaluationPeriods: 2
+    DatapointsToAlarm: 2
+    Threshold: 14.4
+    ComparisonOperator: GreaterThanThreshold
+    TreatMissingData: notBreaching
+    AlarmActions: [!Ref TemaAlarmas]   # tema SNS</code></pre>
+  <p>Cuando la alarma cambia de estado, CloudWatch publica en el tema SNS <code>alarmas</code>, que tiene una cola <code>alarmas-buzon</code> suscrita para guardar cada aviso.</p>
+</section>
+
+<!-- ===================== FORZAR FALLA ===================== -->
+<section id="prueba" class="pestana">
+  <h2>5 · Forzar un problema: la alarma pasa a ALARM y vuelve a OK</h2>
+  <p class="sub">Se hizo con 30 % de fallas del canal de envío. Esta es la línea de tiempo real de la corrida.</p>
+
+  <h3>Cómo se forzó</h3>
+<pre><code>.\Generar-Carga.ps1 -Segundos 100 -PorSegundo 2 -TasaFalloEnvio 0.3
+docker exec c6-localstack awslocal cloudwatch describe-alarms --query "MetricAlarms[].[AlarmName,StateValue]" --output table</code></pre>
+  <p>El script llama a <code>POST /simulacion/fallo-envio?tasa=0.3</code> de <code>NotificationService</code>: cada envío falla con probabilidad 0,3 (<code>Random.Shared</code>). Al terminar, siempre deja la tasa en 0.</p>
+
+  <h3>Línea de tiempo (deslizá)</h3>
+  <div class="nota azul">Las horas y los estados de la alarma son los que se observaron en la corrida real. El consumo y los fallidos por periodo son <b>valores ilustrativos</b> (no se registraron cada 10 s), calculados con el 30 % de fallas.</div>
+  <div class="control"><label for="tiempo">Instante</label><input type="range" id="tiempo" min="0" max="8" value="0"><output id="tiempoO"></output></div>
+  <div class="rejilla" id="resTiempo"></div>
+  <div class="lampara" id="lampT"><i></i><div><b id="lampTE"></b><br><span id="lampTM" style="color:var(--tenue);font-size:14px"></span></div></div>
+
+  <h3>Salida real de <code>describe-alarms</code> con la alarma en ALARM</h3>
+<pre><code>------------------------------------------------
+|                DescribeAlarms                |
++-------------------------------------+--------+
+|  Predictiva-EnvioNotificaciones     |  ALARM |
+|  Predictiva-LatenciaNotificaciones  |  OK    |
+|  Reactiva-PedidosCancelados         |  OK    |
++-------------------------------------+--------+</code></pre>
+
+  <div class="nota verde"><b>Qué se observó:</b> la alarma 1 pasó a ALARM unos 25 s después de empezar la carga (consumo ≈ 30 &gt; 14,4 durante 2 periodos), y volvió a OK unos 85 s después de que terminó, cuando las fallas salieron de la ventana de 60 s.</div>
+  <div class="nota">La alarma 2 (latencia) se mantuvo en OK: los reintentos de la cola no produjeron suficientes envíos lentos para pasar el umbral de 6. Es coherente con el diseño: el SLO 2 vigila lentitud sostenida, no fallas aisladas.</div>
+
+  <h3>Qué pasa con un mensaje que falla</h3>
+  <div class="flujo">
+    <div class="paso"><b>Intento 1</b><span>falla (30 %) · no se borra</span></div><div class="flecha">→</div>
+    <div class="paso"><b>5 s</b><span>visibility timeout: vuelve a verse</span></div><div class="flecha">→</div>
+    <div class="paso"><b>Intento 2</b><span>70 % de éxito</span></div><div class="flecha">→</div>
+    <div class="paso"><b>Intento 3</b><span>si falla: a la DLQ</span></div>
+  </div>
+  <p>Por eso un envío con reintento tarda ≥ 5 s y cuenta como «lento» en el SLO 2, y cada intento fallido suma a <code>NotificacionesFallidas</code>.</p>
+</section>
+
+<!-- ===================== OPTIMIZACION ===================== -->
+<section id="optim" class="pestana">
+  <h2>6 · Optimización medida: validar las líneas en paralelo</h2>
+  <p class="sub">Lentitud vista en Jaeger: Pedidos consultaba a Productos una línea tras otra (cascada en «escalera»).</p>
+
+  <h3>Resultados (200 solicitudes por corrida, 0 errores, misma carga)</h3>
+  <div id="barrasOpt"></div>
+  <table style="margin-top:12px">
+    <tr><th>Latencia de validar un pedido de 5 líneas</th><th class="der">Antes (secuencial)</th><th class="der">Después (paralelo)</th><th class="der">Mejora</th></tr>
+    <tr><td>P50</td><td class="der">235 ms</td><td class="der">60 ms</td><td class="der ok">−74 %</td></tr>
+    <tr><td>P95</td><td class="der">635 ms</td><td class="der">461 ms</td><td class="der ok">−27 %</td></tr>
+    <tr><td>P99</td><td class="der">642 ms</td><td class="der">466 ms</td><td class="der ok">−27 %</td></tr>
+    <tr><td>Promedio</td><td class="der">313 ms</td><td class="der">139 ms</td><td class="der ok">−56 %</td></tr>
+  </table>
+
+  <h3>Simulá cómo se comporta</h3>
+  <div class="control"><label for="lineas">Líneas del pedido</label><input type="range" id="lineas" min="1" max="10" value="5"><output id="lineasO"></output></div>
+  <div class="control"><label for="msLinea">ms por consulta</label><input type="range" id="msLinea" min="10" max="100" step="5" value="40"><output id="msLineaO"></output></div>
+  <div class="control"><label for="lenta">Consulta lenta (+400 ms)</label><select id="lenta"><option value="0">No ocurre</option><option value="1">Ocurre en una línea</option></select><span></span></div>
+  <div class="rejilla" id="resOpt"></div>
+
+  <h3>Por qué el P50 mejora más que el P95/P99</h3>
+  <p>El kit simula que una de cada 25 consultas a Productos tarda 400 ms más. Con 5 consultas por pedido, eso cae en 1 de cada 5 solicitudes (el 20 %: las 40 de 200 de la «cola lenta»). En paralelo, la consulta lenta ya no se suma a las otras cuatro, pero <b>sigue marcando la latencia</b> de la solicitud. Por eso la cola baja ≈ 175 ms y no desaparece. El siguiente paso lógico sería atacar esa consulta lenta (caché o un timeout más corto con reintento).</p>
+
+  <h3>Cómo se midió</h3>
+<pre><code># ANTES
+.\Medir-Latencia.ps1 -Veces 200
+# DESPUÉS
+cd Infrastructure; $env:PARALELO = "true"; docker compose up -d
+cd ..; .\Medir-Latencia.ps1 -Veces 200</code></pre>
+  <div class="nota azul">La variable <code>PARALELO</code> llega al contenedor como <code>Optimizacion__ValidarEnParalelo</code>. Efecto en la factura: ninguno directo (mismas llamadas, distinto momento). El beneficio es latencia, margen frente al SLO de 500 ms y menos tiempo de conexiones abiertas.</div>
+  <div class="nota">Al terminar las pruebas se bajó el compose y no se dejó <code>PARALELO</code> definida: el próximo <code>docker compose up</code> arranca con el valor por defecto (secuencial).</div>
+</section>
+
+<!-- ===================== COSTOS ===================== -->
+<section id="costos" class="pestana">
+  <h2>7 · Costos en AWS (us-east-1)</h2>
+  <p class="sub">Estimado de precio de lista, sin capa gratuita. Cambiá el volumen y el muestreo.</p>
+
+  <div class="control"><label for="vol">Notificaciones al mes</label><input type="range" id="vol" min="100000" max="10000000" step="100000" value="1000000"><output id="volO"></output></div>
+  <div class="control"><label for="mues">Muestreo de trazas</label><input type="range" id="mues" min="1" max="100" value="100"><output id="muesO"></output></div>
+  <div class="control"><label for="peri">Periodo de métricas</label><select id="peri"><option value="60">60 s (recomendado en AWS)</option><option value="10">10 s (como en el kit)</option></select><span></span></div>
+  <div class="control"><label for="fall">Fallas (se muestrean al 100 %)</label><input type="range" id="fall" min="0" max="10" step="0.5" value="1"><output id="fallO"></output></div>
+
+  <table id="tablaCostos"></table>
+  <div class="rejilla" style="margin-top:12px" id="resCostos"></div>
+
+  <h3>Recomendación de muestreo</h3>
+  <p><b>5 % de las solicitudes normales + el 100 % de las que terminan en error.</b> Con 1 M de notificaciones el 5 % son 50 000 trazas: de sobra para ver la forma de la latencia. Lo que no se puede perder son las trazas de los fallos. Las <b>métricas</b> siguen contando el 100 % y son las que disparan las alarmas, así que el muestreo no esconde un incidente.</p>
+  <div class="nota">Lo que más pesa en la factura no es la traza, sino las <b>métricas y el tablero</b> (≈ 8,40 de 17,20 USD): son un costo fijo que no baja con el volumen.</div>
+
+  <h3>Salvedades de los precios</h3>
+  <ul>
+    <li><b><code>PutMetricData</code>:</b> una fuente lo da a 0,01 USD por <b>1 000</b> solicitudes y la página de precios lo escribe «0,01 USD/M». Se dejó el supuesto más caro; si fuera por millón, el total bajaría a ≈ 15,90 USD.</li>
+    <li><b>X-Ray:</b> AWS describe además un modelo nuevo de indexación de spans; se usa el cobro clásico por traza (5 USD por millón).</li>
+  </ul>
+  <p>Precios contrastados el 9 de diciembre de 2026 con las páginas oficiales de AWS (X-Ray, CloudWatch, SQS y SNS). Los enlaces están en <code>COSTOS.md</code>.</p>
+</section>
+
+<!-- ===================== XRAY ===================== -->
+<section id="xray" class="pestana">
+  <h2>8 · Qué cambiaría para enviar las trazas a X-Ray en AWS</h2>
+  <p class="sub">El código de negocio no cambia: solo la salida de telemetría y la configuración. Marcá lo que ya entendiste.</p>
+  <ul class="lista-check" id="listaXray">
+    <li><b>Exportador:</b> hoy OpenTelemetry envía por OTLP a Jaeger (<code>Telemetria__Otlp</code>). En AWS se apunta el mismo OTLP al <b>AWS Distro for OpenTelemetry (ADOT) Collector</b>, que reenvía a X-Ray.</li>
+    <li><b>IDs de traza:</b> X-Ray exige IDs con la hora en los primeros 4 bytes; se agrega el generador <code>AWSXRayIdGenerator</code> en <code>Telemetria.cs</code>.</li>
+    <li><b>Propagación:</b> se agrega <code>AWSXRayPropagator</code> (encabezado <code>X-Amzn-Trace-Id</code>) junto con W3C <code>traceparent</code>; en SNS/SQS puede usarse el atributo de sistema <code>AWSTraceHeader</code>.</li>
+    <li><b>Permisos:</b> el rol de cada servicio necesita <code>xray:PutTraceSegments</code> y <code>xray:PutTelemetryRecords</code> (política <code>AWSXRayDaemonWriteAccess</code>).</li>
+    <li><b>Muestreo:</b> se define la regla del 5 % + errores en X-Ray, en lugar de muestrear el 100 % como en el kit.</li>
+    <li><b>Credenciales y endpoints:</b> se quitan <code>ServiceURL</code> y las credenciales <code>test/test</code> de los clientes AWS (rol IAM), y el periodo de las métricas pasa de 10 s a 60 s.</li>
+  </ul>
+  <div class="nota azul">Solo el exportador, los IDs, el propagador, los permisos y la regla de muestreo cambian. Los spans que ya se crean (entrada y salida de cada servicio, publicación y consumo de la cola) se reutilizan tal cual.</div>
+</section>
+
+<!-- ===================== CODIGO ===================== -->
+<section id="codigo" class="pestana">
+  <h2>Cambios en el código, archivo por archivo</h2>
+  <p class="sub">Qué se tocó, por qué y con qué criterio de diseño (Clean Code y S.O.L.I.D.).</p>
+
+  <details open><summary>NotificationService/Observabilidad/PresupuestoError.cs (nuevo)</summary>
+    <p>Una clase con una sola responsabilidad: dado un SLO y una ventana, calcula el consumo del presupuesto. Se reutiliza para los dos SLO (mismo código, distinto SLO), sin duplicar lógica.</p>
+<pre><code>public class PresupuestoError(double slo, int muestrasEnVentana = 6)
+{
+    private readonly Queue&lt;(double Buenos, double Malos)&gt; ventana = new();
+
+    public double Consumir(double buenos, double malos)
+    {
+        ventana.Enqueue((buenos, malos));
+        while (ventana.Count &gt; muestrasEnVentana) ventana.Dequeue();
+
+        double totalMalos = ventana.Sum(m =&gt; m.Malos);
+        double total = totalMalos + ventana.Sum(m =&gt; m.Buenos);
+        double tasaFallas = total == 0 ? 0 : totalMalos / total;
+        return tasaFallas / (1 - slo);
+    }
+}</code></pre>
+  </details>
+
+  <details><summary>NotificationService/Mensajeria/ConsumidorPedidos.cs</summary>
+    <p>Al enviar una notificación se registra la latencia de extremo a extremo (de <code>CreatedAt</code> del pedido al envío) y se cuenta como rápida o lenta según el umbral configurable <code>Observabilidad:UmbralLatenciaMs</code> (500 por defecto). Está en un método pequeño, <code>RegistrarLatenciaExtremoAExtremo</code>.</p>
+  </details>
+
+  <details><summary>NotificationService/Notificaciones/ServicioCorreo.cs</summary>
+    <p>Se agregó la propiedad <code>TasaFallo</code> (0 a 1): con esa probabilidad el envío lanza <code>CorreoNoDisponibleException</code>. Es el interruptor para forzar el problema sin romper nada más.</p>
+  </details>
+
+  <details><summary>NotificationService/Program.cs</summary>
+    <p>Se crean dos <code>PresupuestoError</code> (SLO 99 % y 95 %, configurables) y se enganchan en <code>metricas.Derivadas</code>, que se evalúa cada 10 s. Nuevo endpoint <code>POST /simulacion/fallo-envio?tasa=0.3</code>.</p>
+  </details>
+
+  <details><summary>Infrastructure/cloudformation/observabilidad.yml</summary>
+    <p>Se reemplazó la alarma predictiva de pedidos por dos alarmas (una por SLO) con comentarios que explican el umbral. El dashboard pasó a incluir P50/P95/P99 de pedidos y de notificaciones, enviadas y fallidas, y los dos presupuestos con su línea de umbral.</p>
+  </details>
+
+  <details><summary>Infrastructure/init/crear-recursos.sh</summary>
+    <p>Solo el mensaje final: ahora lista las tres alarmas. El <code>awslocal cloudformation deploy</code> ya existía y sigue siendo el que las crea al arrancar LocalStack.</p>
+  </details>
+
+  <details><summary>ApiGateway.BFF/Observabilidad/TableroController.cs y wwwroot/tablero.html</summary>
+    <p>El controlador pasa a 9 paneles (se sumó P95, envíos fallidos y los dos presupuestos). La página dibuja el umbral de cada alarma a partir de <code>DescribeAlarms</code> y un medidor por presupuesto; la fila de alarmas pasó a 3 columnas.</p>
+  </details>
+
+  <details><summary>Generar-Carga.ps1</summary>
+    <p>Nuevo parámetro <code>-TasaFalloEnvio</code>. Fija la tasa al empezar y, en el <code>finally</code>, siempre la deja en 0.</p>
+  </details>
+
+  <details><summary>Pruebas/PruebasPresupuestoError.cs y Pruebas.csproj</summary>
+    <p>4 pruebas unitarias sin Docker: sin eventos el consumo es 0; 30 % de fallas con SLO 99 % da 30; el ritmo justo da 1; la ventana olvida las muestras viejas. El proyecto de pruebas ahora referencia <code>NotificationService</code>.</p>
+  </details>
+
+  <details><summary>COSTOS.md, README.md y docs/</summary>
+    <p><code>COSTOS.md</code> con la tabla, el muestreo y la optimización medida; el README con la sección «Observabilidad» (traza, tablero, SLO, alarma en ALARM y X-Ray); <code>docs/</code> con las capturas y esta explicación.</p>
+  </details>
+
+  <h3>Comandos útiles</h3>
+<pre><code># Levantar todo
+cd Infrastructure; docker compose up -d --build
+# Carga sana / con 30 % de fallas del canal
+.\Generar-Carga.ps1
+.\Generar-Carga.ps1 -Segundos 120 -TasaFalloEnvio 0.3
+# Ver alarmas
+docker exec c6-localstack awslocal cloudwatch describe-alarms --query "MetricAlarms[].[AlarmName,StateValue]" --output table
+# Ver trazas (cuántos spans y servicios tiene cada pedido)
+py Ver-Trazas.py 60 --pedido
+# Bajar
+docker compose down</code></pre>
+  <p>Sitios: Jaeger <code>http://localhost:16686</code> · Tablero <code>http://localhost:5000/tablero</code>.</p>
+</section>
+
+<!-- ===================== RUBRICA ===================== -->
+<section id="rubrica" class="pestana">
+  <h2>Rúbrica y entrega</h2>
+  <p class="sub">Cada criterio de la rúbrica con la evidencia que lo respalda. Hacé clic para marcar como revisado.</p>
+
+  <table id="tablaRubrica">
+    <tr><th></th><th>Criterio</th><th class="der">Puntos</th><th>Evidencia</th></tr>
+    <tr><td><input type="checkbox"></td><td>1 · Trazas distribuidas</td><td class="der">30</td><td>Una traza de 6 servicios y 17 spans que cruza la cola; captura en el README (<code>docs/traza-completa.jpg</code>).</td></tr>
+    <tr><td><input type="checkbox"></td><td>2 · Métricas y tablero</td><td class="der">20</td><td>Tablero con 9 paneles, P50/P95/P99 y las métricas de negocio moviéndose con carga; captura en el README.</td></tr>
+    <tr><td><input type="checkbox"></td><td>3 · Alarmas predictivas como código</td><td class="der">30</td><td>Dos SLO con su consumo, dos alarmas en <code>observabilidad.yml</code> creadas al levantar y una demostrada en ALARM.</td></tr>
+    <tr><td><input type="checkbox"></td><td>4 · Costos y optimización</td><td class="der">20</td><td><code>COSTOS.md</code> con tabla, fuentes, muestreo y mejora medida antes/después.</td></tr>
+  </table>
+  <p id="puntosRub" class="sub"></p>
+
+  <h3>Checklist de entrega</h3>
+  <ul class="lista-check">
+    <li>Repo público: <a href="https://github.com/huberthg/MicroserviciosII_Clase6_Tarea3">github.com/huberthg/MicroserviciosII_Clase6_Tarea3</a> (si pasa a privado, agregar a <code>nayahi</code> como colaborador).</li>
+    <li>README con la sección «Observabilidad» y <code>COSTOS.md</code> en la raíz.</li>
+    <li>Workflow <code>build</code> en verde (requiere el secreto <code>JWT_CLAVE</code> de 32 caracteres o más).</li>
+    <li>Entregar el enlace en Google Classroom (Tarea 3 · Observabilidad del proyecto) antes del lunes 14 de diciembre de 2026, 9:30 p. m. Una entrega por grupo.</li>
+  </ul>
+  <div class="nota roja">Una entrega sin repositorio accesible recibe 0 en los criterios 1 a 3.</div>
+  <div class="nota">Decisión de alcance: se trabajó sobre el kit de la Clase 6, que ya trae <code>NotificationService</code>. El SLO 2 mide la latencia de envío (el kit no audita), no la «auditoría en menos de 500 ms» del ejemplo del enunciado.</div>
+</section>
+
+</main>
+
+<footer>Tarea 3 · Observabilidad · Microservicios Resilientes con .NET Core y AWS, Nivel 2 · Basado en el kit de Jairo Alberto Zúñiga Gómez © 2026</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const fmt = (n, d = 1) => n.toLocaleString('es-CR', { minimumFractionDigits: d, maximumFractionDigits: d });
+
+/* ---------- pestañas ---------- */
+document.querySelectorAll('#menu button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#menu button').forEach(x => x.classList.toggle('activa', x === b));
+  document.querySelectorAll('.pestana').forEach(s => s.classList.toggle('visible', s.id === b.dataset.p));
+  window.scrollTo({ top: 0 });
+}));
+
+/* ---------- 1 · recorrido de la traza ---------- */
+const pasos = [
+  { t: 'Cliente → Gateway', s: 'POST /api/v1/pedidos', d: 'Abre el <b>span raíz</b> <code>gateway POST api/v1/pedidos</code> (202). Aquí nace el <code>traceId</code>. El gateway valida el JWT y llama a Pedidos por gRPC; el encabezado <code>traceparent</code> viaja solo.' },
+  { t: 'Gateway → Pedidos', s: 'gRPC CreateOrder', d: 'Span de salida del gateway y span de entrada de <code>pedidos</code> (<code>/orders.v1.OrderService/CreateOrder</code>, ≈ 50 ms). Pedidos consulta a <b>Usuarios</b> (GetUser), a <b>Productos</b> (GetProduct y ReserveStock) y a <b>Pagos</b> (Charge).' },
+  { t: 'Pedidos → SNS', s: 'publicar pedidos-creados', d: 'Pedidos publica <code>OrderCreated</code> en el tema SNS. <b>Aquí se copia el <code>traceparent</code> en los MessageAttributes</b> del mensaje (<code>PublicadorPedidos.cs</code>). Span: <code>SNS publicar pedidos-creados</code> (≈ 3,8 ms).' },
+  { t: 'SNS → SQS', s: 'fan-out', d: 'SNS entrega el mensaje a dos colas: <code>pedidos-procesar</code> (la lee la saga) y <code>pedidos-notificar</code> (la lee Notificaciones). Con <code>RawMessageDelivery=true</code> los atributos, incluido el <code>traceparent</code>, llegan intactos.' },
+  { t: 'Notificaciones', s: 'consumidor de la cola', d: 'El consumidor lee el atributo y abre el span <code>Notificar pedidos-notificar</code> como <b>hijo</b> del span que publicó. Por eso en Jaeger es la <b>misma traza</b>. Aquí también se calcula la latencia de extremo a extremo y se cuenta como rápida o lenta.' },
+  { t: 'Saga (en paralelo)', s: 'pedidos-procesar', d: 'El orquestador lee <code>pedidos-procesar</code>, reserva stock y cobra. Cuelga de la misma traza con el span <code>Saga procesar pedidos…</code>. Total: 17 spans, 6 servicios.' },
+];
+const cont = $('flujoPasos');
+pasos.forEach((p, i) => {
+  const d = document.createElement('div'); d.className = 'paso'; d.innerHTML = `<b>${i + 1}. ${p.t}</b><span>${p.s}</span>`;
+  d.onclick = () => { document.querySelectorAll('#flujoPasos .paso').forEach(x => x.classList.remove('sel')); d.classList.add('sel'); $('detalleFlujo').innerHTML = `<h4>${p.t}</h4><p>${p.d}</p>`; };
+  cont.appendChild(d);
+  if (i < pasos.length - 1) { const f = document.createElement('div'); f.className = 'flecha'; f.textContent = '→'; cont.appendChild(f); }
+});
+cont.querySelector('.paso').click();
+
+function propagacion() {
+  const on = $('swProp').value === 'true';
+  $('resProp').innerHTML = on
+    ? '<h4 class="ok">PROPAGAR = true</h4><p>Jaeger muestra <b>1 traza</b> de 6 servicios y 17 spans. El consumidor cuelga del pedido original.</p>'
+    : '<h4 class="mal">PROPAGAR = false</h4><p>El consumidor no encuentra <code>traceparent</code> y empieza una traza nueva: Jaeger muestra <b>2 trazas por pedido</b> (una hasta SNS y otra solo con <code>notificaciones</code>). Es lo que la rúbrica llama «se parten en la cola» (puntaje parcial).</p>';
+}
+$('swProp').onchange = propagacion; propagacion();
+
+/* ---------- 2 · percentiles ---------- */
+function percentiles() {
+  const p = +$('pct').value, lentas = +$('cola').value;
+  $('pctO').textContent = p; $('colaO').textContent = lentas;
+  const datos = [];
+  for (let i = 0; i < 100 - lentas; i++) datos.push(50 + (i % 10) * 3);
+  for (let i = 0; i < lentas; i++) datos.push(400 + i * 10);
+  datos.sort((a, b) => a - b);
+  const rango = Math.ceil(p / 100 * datos.length), v = datos[Math.max(0, Math.min(datos.length - 1, rango - 1))];
+  $('resPct').innerHTML = `<h4>P${p} = <span class="${v > 300 ? 'mal' : 'ok'}">${v} ms</span></h4>
+    <p>Con 100 mediciones, el P${p} es la medición número ${rango} ordenada de menor a mayor. ${lentas ? `Hay ${lentas} mediciones lentas (≥ 400 ms): ${p >= 100 - lentas + 1 ? 'el percentil ya las alcanza.' : 'el percentil todavía no las alcanza.'}` : 'No hay mediciones lentas.'}</p>
+    <p>Un promedio las esconde: el promedio es ${fmt(datos.reduce((a, b) => a + b, 0) / datos.length, 0)} ms.</p>`;
+}
+$('pct').oninput = percentiles; $('cola').oninput = percentiles; percentiles();
+
+/* ---------- 3 · calculadora SLO ---------- */
+function calcSlo() {
+  const slo = +$('sloSel').value, tasa = +$('tasa').value / 100;
+  $('tasaO').textContent = fmt(tasa * 100) + ' %';
+  const consumo = tasa / (1 - slo), dias = consumo > 1 ? 30 / consumo : Infinity;
+  const umbral = slo === 0.95 ? 6 : 14.4, alarma = consumo > umbral;
+  const tarj = (t, v, c = '') => `<div class="tarjeta"><h4>${t}</h4><div class="num ${c}">${v}</div></div>`;
+  $('resSlo').innerHTML = tarj('Presupuesto de error', fmt((1 - slo) * 100, 1) + ' %')
+    + tarj('Consumo del presupuesto', fmt(consumo, 1) + ' ×', alarma ? 'mal' : consumo > 1 ? 'av' : 'ok')
+    + tarj('Días hasta agotarlo (de 30)', isFinite(dias) ? fmt(dias, 1) : 'no se agota', dias < 3 ? 'mal' : dias < 30 ? 'av' : 'ok')
+    + tarj('¿Alarma predictiva?', alarma ? 'SÍ (> ' + fmt(umbral, 1) + ')' : 'no (≤ ' + fmt(umbral, 1) + ')', alarma ? 'mal' : 'ok');
+  const max = 1 / (1 - slo), pct = Math.min(100, consumo / max * 100);
+  $('barraSlo').style.width = pct + '%'; $('barraSlo').style.background = alarma ? 'var(--alarma)' : consumo > 1 ? 'var(--aviso)' : 'var(--ok)';
+  $('textoSlo').textContent = `La barra va de 0 al consumo máximo posible de este SLO (${fmt(max, 0)}×, cuando falla todo). Con ${fmt(tasa * 100)} % de fallas el SLO ${consumo > 1 ? 'se está violando' : 'se cumple'}.`;
+}
+$('sloSel').onchange = calcSlo; $('tasa').oninput = calcSlo; calcSlo();
+
+/* ---------- 4 · simulador de alarma ---------- */
+function simAlarma() {
+  const u = +$('umb').value, a = +$('p1').value, b = +$('p2').value;
+  $('p1O').textContent = fmt(a); $('p2O').textContent = fmt(b);
+  const alarma = a > u && b > u;
+  $('lamp').className = 'lampara ' + (alarma ? 'ALARM' : 'OK');
+  $('lampEstado').textContent = alarma ? 'ALARM' : 'OK';
+  $('lampMotivo').textContent = alarma ? `Los 2 periodos (${fmt(a)} y ${fmt(b)}) superan el umbral ${fmt(u)}.`
+    : (a > u || b > u) ? `Solo 1 de 2 periodos supera ${fmt(u)}: no alcanza (DatapointsToAlarm = 2).` : `Ningún periodo supera ${fmt(u)}.`;
+}
+['umb', 'p1', 'p2'].forEach(id => $(id).oninput = simAlarma); simAlarma();
+
+/* ---------- 5 · línea de tiempo ---------- */
+const lineaT = [
+  { h: '00:41:50', c: 0, f: 0, estado: 'OK', m: 'Antes de la carga con fallas. El consumo es 0.' },
+  { h: '00:42:26', c: 0, f: 3, estado: 'OK', m: 'Empieza la carga con 30 % de fallas; la ventana aún se llena.' },
+  { h: '00:42:38', c: 18, f: 6, estado: 'OK', m: 'Consumo alto en un periodo; falta el segundo (DatapointsToAlarm = 2).' },
+  { h: '00:42:51', c: 30, f: 6, estado: 'ALARM', m: '2 periodos seguidos con consumo ≈ 30 > 14,4: Threshold Crossed.' },
+  { h: '00:43:30', c: 30, f: 6, estado: 'ALARM', m: 'La carga sigue; la alarma se mantiene.' },
+  { h: '00:44:08', c: 30, f: 6, estado: 'ALARM', m: 'Termina la carga (100 s). La alarma sigue porque la ventana de 60 s aún tiene fallas.' },
+  { h: '00:44:46', c: 8, f: 0, estado: 'ALARM', m: 'Sin carga: las fallas salen de la ventana poco a poco.' },
+  { h: '00:45:18', c: 0.5, f: 0, estado: 'ALARM', m: 'Casi sin fallas en la ventana, pero todavía no se evalúan 2 periodos bajos.' },
+  { h: '00:45:34', c: 0, f: 0, estado: 'OK', m: 'Vuelve a OK: el problema se quitó.' },
+];
+function tiempo() {
+  const t = lineaT[+$('tiempo').value]; $('tiempoO').textContent = t.h;
+  const tarj = (a, v, c = '') => `<div class="tarjeta"><h4>${a}</h4><div class="num ${c}">${v}</div></div>`;
+  $('resTiempo').innerHTML = tarj('Consumo SLO 1 (aprox.)', fmt(t.c, 1) + ' ×', t.c > 14.4 ? 'mal' : 'ok') + tarj('Umbral', '14,4 ×') + tarj('Envíos fallidos (por 10 s, aprox.)', t.f, t.f ? 'av' : 'ok');
+  $('lampT').className = 'lampara ' + t.estado; $('lampTE').textContent = 'Predictiva-EnvioNotificaciones: ' + t.estado; $('lampTM').textContent = t.m;
+}
+$('tiempo').oninput = tiempo; tiempo();
+</script>
+<script>
+/* ---------- 6 · optimización ---------- */
+(function () {
+  const datos = [['P50', 235, 60], ['P95', 635, 461], ['P99', 642, 466], ['Promedio', 313, 139]];
+  const max = 700, cont = $('barrasOpt');
+  datos.forEach(([n, a, d]) => {
+    cont.insertAdjacentHTML('beforeend', `<div class="barraH"><div class="et">${n} · antes</div><div class="cinta"><div style="width:${a / max * 100}%;background:var(--aviso)">${a} ms</div></div></div>
+      <div class="barraH"><div class="et">${n} · después</div><div class="cinta"><div style="width:${d / max * 100}%;background:var(--ok)">${d} ms</div></div></div><div style="height:6px"></div>`);
+  });
+  function sim() {
+    const n = +$('lineas').value, ms = +$('msLinea').value, lenta = +$('lenta').value * 400;
+    $('lineasO').textContent = n; $('msLineaO').textContent = ms + ' ms';
+    const sec = n * ms + lenta, par = ms + lenta;
+    const t = (a, v, c = '') => `<div class="tarjeta"><h4>${a}</h4><div class="num ${c}">${v}</div></div>`;
+    $('resOpt').innerHTML = t('Secuencial', fmt(sec, 0) + ' ms', 'av') + t('En paralelo', fmt(par, 0) + ' ms', 'ok') + t('Mejora', fmt((1 - par / sec) * 100, 0) + ' %', 'ok');
+  }
+  ['lineas', 'msLinea', 'lenta'].forEach(id => $(id).oninput = sim); sim();
+})();
+
+/* ---------- 7 · costos ---------- */
+function costos() {
+  const vol = +$('vol').value, m = +$('mues').value / 100, per = +$('peri').value, fall = +$('fall').value / 100;
+  $('volO').textContent = fmt(vol / 1e6, 1) + ' M'; $('muesO').textContent = Math.round(m * 100) + ' %'; $('fallO').textContent = fmt(fall * 100) + ' %';
+  const trazas = m >= 1 ? vol : Math.min(vol, vol * m + vol * fall * (1 - m));
+  const putReq = 3 * (30 * 24 * 3600 / per);
+  const filas = [
+    ['X-Ray (trazas)', fmt(trazas, 0) + ' trazas', '5,00 USD / millón', trazas / 1e6 * 5],
+    ['CloudWatch · métricas', '18 métricas', '0,30 USD / métrica', 18 * 0.30],
+    ['CloudWatch · PutMetricData', fmt(putReq, 0) + ' solicitudes', '0,01 USD / 1 000', putReq / 1000 * 0.01],
+    ['CloudWatch · alarmas', '3 alarmas' + (per < 60 ? ' (alta resolución)' : ''), per < 60 ? '0,30 USD / alarma' : '0,10 USD / alarma', 3 * (per < 60 ? 0.30 : 0.10)],
+    ['CloudWatch · tablero', '1 dashboard', '3,00 USD', 3.00],
+    ['SQS', fmt(vol * 4.26, 0) + ' solicitudes', '0,40 USD / millón', vol * 4.26 / 1e6 * 0.40],
+    ['SNS', fmt(vol, 0) + ' publicaciones', '0,50 USD / millón', vol / 1e6 * 0.50],
+  ];
+  const total = filas.reduce((s, f) => s + f[3], 0);
+  $('tablaCostos').innerHTML = '<tr><th>Servicio</th><th>Cantidad</th><th>Precio unitario</th><th class="der">Costo (USD)</th></tr>'
+    + filas.map(f => `<tr><td>${f[0]}</td><td>${f[1]}</td><td>${f[2]}</td><td class="der">${fmt(f[3], 2)}</td></tr>`).join('')
+    + `<tr><th colspan="3">Total mensual</th><th class="der">${fmt(total, 2)}</th></tr>`;
+  const xrayCompleto = vol / 1e6 * 5, ahorro = xrayCompleto - filas[0][3];
+  const t = (a, v, c = '') => `<div class="tarjeta"><h4>${a}</h4><div class="num ${c}">${v}</div></div>`;
+  $('resCostos').innerHTML = t('Total mensual', fmt(total, 2) + ' USD', 'av') + t('X-Ray sin muestreo', fmt(xrayCompleto, 2) + ' USD')
+    + t('Ahorro por muestreo', fmt(ahorro, 2) + ' USD', ahorro > 0 ? 'ok' : '') + t('Costo por notificación', fmt(total / vol * 1000, 4) + ' USD / 1 000');
+}
+['vol', 'mues', 'peri', 'fall'].forEach(id => $(id).oninput = costos); costos();
+
+/* ---------- rúbrica ---------- */
+function rubrica() {
+  const pts = [30, 20, 30, 20]; let s = 0;
+  document.querySelectorAll('#tablaRubrica input').forEach((c, i) => { if (c.checked) s += pts[i]; });
+  $('puntosRub').textContent = `Criterios revisados: ${s} de 100 puntos posibles.`;
+}
+document.querySelectorAll('#tablaRubrica input').forEach(c => c.onchange = rubrica); rubrica();
+</script>
+</body>
+</html>
