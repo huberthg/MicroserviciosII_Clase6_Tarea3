@@ -2,7 +2,9 @@
 
 Estimación mensual para **1 000 000 de notificaciones al mes** (≈ 0,4 por segundo en promedio). Cada notificación es un pedido: pasa por Gateway, Pedidos, SNS, SQS y Notificaciones. Se calcula a **precio de lista, sin capa gratuita**, para que la cifra sirva también cuando la cuenta ya la consumió.
 
-> Precios tomados de las páginas oficiales de la columna «Fuente». Verifíquelos el día de la entrega: AWS los ajusta.
+> Precios contrastados el 9 de diciembre de 2026 con las páginas oficiales de la columna «Fuente»; AWS los ajusta, así que conviene releerlos el día de la entrega. Dos salvedades:
+> - **`PutMetricData`:** la tabla de costos de CloudWatch lo da a 0,01 USD por **1 000** solicitudes (la cifra usada aquí), pero la página de precios lo escribe como «0,01 USD/M». Si fuera por millón, esa fila costaría ≈ 0,001 USD y el total bajaría a ≈ 15,90 USD; se dejó el supuesto más caro.
+> - **X-Ray:** AWS describe además un modelo nuevo de indexación de spans (resúmenes de trazas, con el primer 1 % indexado sin cargo). Aquí se usa el cobro clásico por traza registrada (5,00 USD por millón), que sigue vigente.
 
 ## 1. Costo mensual
 
