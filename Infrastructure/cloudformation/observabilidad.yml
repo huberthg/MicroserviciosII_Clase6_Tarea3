@@ -1,0 +1,115 @@
+# ECommerceGRPC · Clase 6 · Observabilidad como código (CloudFormation).
+# Crea: el tema SNS de alarmas (con una cola que guarda cada aviso), tres alarmas (una reactiva y dos predictivas, una por SLO) y el dashboard.
+# En el kit lo despliega LocalStack al arrancar (Infrastructure/init/crear-recursos.sh).
+# En AWS real se despliega igual:  aws cloudformation deploy --template-file observabilidad.yml --stack-name ecommerce-observabilidad
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Alarmas y dashboard de ECommerceGRPC (Clase 6)
+
+Parameters:
+  Periodo:
+    Type: Number
+    Default: 10            # segundos; en AWS real, 60 (las métricas de alta resolución, 10 s, cuestan más)
+
+Resources:
+
+  TemaAlarmas:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: alarmas
+
+  BuzonAlarmas:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: alarmas-buzon
+
+  SuscripcionBuzon:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref TemaAlarmas
+      Protocol: sqs
+      Endpoint: !GetAtt BuzonAlarmas.Arn
+
+  # REACTIVA: avisa cuando el daño YA ocurrió: 8 o más pedidos cancelados en un periodo.
+  AlarmaReactiva:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: Reactiva-PedidosCancelados
+      AlarmDescription: "Reactiva: 8 o más pedidos cancelados en un periodo."
+      Namespace: ECommerceGRPC
+      MetricName: PedidosCancelados
+      Dimensions:
+        - Name: Servicio
+          Value: pedidos
+      Statistic: Sum
+      Period: !Ref Periodo
+      EvaluationPeriods: 1
+      Threshold: 8
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref TemaAlarmas]
+
+  # PREDICTIVAS (Tarea 3): una por SLO de Notificaciones. Miran la VELOCIDAD con que se gasta el presupuesto de error,
+  # medida por NotificationService sobre el último minuto: consumo = tasa de fallas / (1 - SLO).
+  # Avisan antes de que se rompa el SLO, aunque las fallas todavía sean pocas.
+
+  # SLO 1: el 99 % de las notificaciones se envía. Un consumo de 14,4 durante dos periodos seguidos significa que,
+  # a este ritmo, el presupuesto del mes se acaba en unos dos días (30 / 14,4). Con 30 % de fallas el consumo es 30.
+  AlarmaPredictivaEnvio:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: Predictiva-EnvioNotificaciones
+      AlarmDescription: "Predictiva SLO 1 (99 % de notificaciones enviadas): el presupuesto de error se gasta 14,4 veces más rápido de lo permitido."
+      Namespace: ECommerceGRPC
+      MetricName: ConsumoPresupuestoEnvio
+      Dimensions:
+        - Name: Servicio
+          Value: notificaciones
+      Statistic: Maximum
+      Period: !Ref Periodo
+      EvaluationPeriods: 2
+      DatapointsToAlarm: 2
+      Threshold: 14.4
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref TemaAlarmas]
+
+  # SLO 2: el 95 % de las notificaciones se envía en menos de 500 ms. El presupuesto es del 5 %, así que el consumo
+  # máximo posible es 20 (todo lento) y 14,4 casi no se alcanzaría. Por eso el umbral es 6: más del 30 % de
+  # notificaciones lentas sostenido; a ese ritmo el presupuesto del mes dura unos cinco días (30 / 6).
+  AlarmaPredictivaLatencia:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: Predictiva-LatenciaNotificaciones
+      AlarmDescription: "Predictiva SLO 2 (95 % de notificaciones en menos de 500 ms): el presupuesto de error se gasta 6 veces más rápido de lo permitido."
+      Namespace: ECommerceGRPC
+      MetricName: ConsumoPresupuestoLatencia
+      Dimensions:
+        - Name: Servicio
+          Value: notificaciones
+      Statistic: Maximum
+      Period: !Ref Periodo
+      EvaluationPeriods: 2
+      DatapointsToAlarm: 2
+      Threshold: 6
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref TemaAlarmas]
+
+  Tablero:
+    Type: AWS::CloudWatch::Dashboard
+    Properties:
+      DashboardName: ECommerceGRPC
+      DashboardBody: !Sub |
+        {"widgets":[
+          {"type":"metric","x":0,"y":0,"width":8,"height":6,"properties":{"title":"Pedidos creados","region":"${AWS::Region}","stat":"Sum","period":${Periodo},"metrics":[["ECommerceGRPC","PedidosCreados","Servicio","pedidos"]]}},
+          {"type":"metric","x":8,"y":0,"width":8,"height":6,"properties":{"title":"Pedidos cancelados","region":"${AWS::Region}","stat":"Sum","period":${Periodo},"metrics":[["ECommerceGRPC","PedidosCancelados","Servicio","pedidos"]]}},
+          {"type":"metric","x":16,"y":0,"width":8,"height":6,"properties":{"title":"Latencia de pedidos P50, P95 y P99 (ms)","region":"${AWS::Region}","stat":"Maximum","period":${Periodo},"metrics":[["ECommerceGRPC","LatenciaPedidosP50","Servicio","gateway"],["ECommerceGRPC","LatenciaPedidosP95","Servicio","gateway"],["ECommerceGRPC","LatenciaPedidosP99","Servicio","gateway"]]}},
+          {"type":"metric","x":0,"y":6,"width":8,"height":6,"properties":{"title":"Notificaciones enviadas y fallidas","region":"${AWS::Region}","stat":"Sum","period":${Periodo},"metrics":[["ECommerceGRPC","NotificacionesEnviadas","Servicio","notificaciones"],["ECommerceGRPC","NotificacionesFallidas","Servicio","notificaciones"]]}},
+          {"type":"metric","x":8,"y":6,"width":8,"height":6,"properties":{"title":"Latencia de notificaciones P50, P95 y P99 (ms)","region":"${AWS::Region}","stat":"Maximum","period":${Periodo},"metrics":[["ECommerceGRPC","LatenciaNotificacionP50","Servicio","notificaciones"],["ECommerceGRPC","LatenciaNotificacionP95","Servicio","notificaciones"],["ECommerceGRPC","LatenciaNotificacionP99","Servicio","notificaciones"]]}},
+          {"type":"metric","x":0,"y":12,"width":12,"height":6,"properties":{"title":"SLO 1 · consumo del presupuesto de envío","region":"${AWS::Region}","stat":"Maximum","period":${Periodo},"metrics":[["ECommerceGRPC","ConsumoPresupuestoEnvio","Servicio","notificaciones"]],"annotations":{"horizontal":[{"label":"Alarma predictiva","value":14.4}]}}},
+          {"type":"metric","x":12,"y":12,"width":12,"height":6,"properties":{"title":"SLO 2 · consumo del presupuesto de latencia","region":"${AWS::Region}","stat":"Maximum","period":${Periodo},"metrics":[["ECommerceGRPC","ConsumoPresupuestoLatencia","Servicio","notificaciones"]],"annotations":{"horizontal":[{"label":"Alarma predictiva","value":6}]}}}
+        ]}
+
+Outputs:
+  TemaAlarmasArn:
+    Value: !Ref TemaAlarmas
